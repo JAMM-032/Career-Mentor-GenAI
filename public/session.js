@@ -1,0 +1,89 @@
+export const sessionKey = 'career-mentor-session-v1';
+export const topics = ['interests', 'passions', 'skills', 'aspirations'];
+export const categories = [...topics, 'constraints'];
+export const labels = {
+  interests: 'Interests',
+  passions: 'Passions',
+  skills: 'Skills and strengths',
+  aspirations: 'Aspirations',
+  constraints: 'Practical constraints',
+};
+export const questions = {
+  interests: 'What subjects, projects or activities have caught your interest lately?',
+  passions: 'Can you tell me about something you enjoyed doing and what made it enjoyable?',
+  skills: 'What do you feel comfortable doing, or what have you learned by trying something new?',
+  aspirations: 'What would you like to explore or do more of over the next few years?',
+  constraints: 'Is there anything a plan should take into account, such as time, cost or access?',
+};
+export const starterReplies = {
+  interests: ['Creative projects', 'Solving technical problems'],
+  passions: ['Making things', 'Finding out how things work'],
+  skills: ['Programming', 'Working with others'],
+  aspirations: ['Try research', 'Build practical experience'],
+  constraints: ['Free options', 'Flexible hours'],
+};
+
+export const uid = () => crypto.randomUUID();
+
+export function emptySession() {
+  return {
+    messages: [], entries: [], addressed: [], constraintsDone: false,
+    pending: null, question: questions.interests, suggestions: starterReplies.interests,
+    reviewed: false, options: [], roadmaps: [], history: [], preview: null,
+  };
+}
+
+export function loadSession(storage) {
+  try {
+    const saved = JSON.parse(storage.getItem(sessionKey));
+    if (saved && Array.isArray(saved.messages) && Array.isArray(saved.entries) &&
+        Array.isArray(saved.addressed) && Array.isArray(saved.roadmaps)) return saved;
+  } catch {
+    return emptySession();
+  }
+  return emptySession();
+}
+
+export function currentTopic(state) {
+  return topics.find(topic => !state.addressed.some(item => item.topic === topic)) ??
+    (state.constraintsDone ? null : 'constraints');
+}
+
+export function markTopic(state, topic, skipped) {
+  if (topic === 'constraints') state.constraintsDone = true;
+  else state.addressed.push({ topic, skipped });
+}
+
+export function addHistory(state, description, planId = null) {
+  state.history.unshift({ description, planId, date: new Date().toISOString() });
+}
+
+export function profileChanged(state) {
+  state.reviewed = false;
+  state.preview = null;
+  state.options = state.options.map(option =>
+    option.origin === 'mentor' ? { ...option, stale: true } : option);
+}
+
+export function editableOption(option) {
+  const { id, title, overview, qualifications, roles, progression } = option;
+  return { id, title, overview, qualifications, roles, progression };
+}
+
+export function progress(steps) {
+  const done = steps.filter(step => step.done).length;
+  return { done, total: steps.length, percent: steps.length ? Math.round(done / steps.length * 100) : 0 };
+}
+
+export function reconcileSteps(previous, proposed, createId = uid) {
+  const available = new Map(previous.map(step => [step.id, step]));
+  return proposed.map(step => {
+    const match = available.get(step.existingId);
+    const same = match && match.text.trim() === step.text.trim() && match.phase === step.phase;
+    if (same) available.delete(match.id);
+    return {
+      id: same ? match.id : createId(), text: step.text, phase: step.phase, cost: step.cost,
+      done: same ? match.done : false,
+    };
+  });
+}
