@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { fixtureModel } from './fixture.js';
-import { openAIModel } from './model.js';
+import { ModelRateLimitError, openAIModel, openRouterModel } from './model.js';
 import { runWorkflow, workflows, ValidationError, ModelOutputError } from './workflows.js';
 
 const staticFiles = new Map([
@@ -67,6 +67,7 @@ export function createMentorServer({ model, mode }) {
       return json(response, 404, { error: 'This page or action is unavailable.' });
     } catch (error) {
       if (error instanceof ValidationError) return json(response, 400, { error: error.message });
+      if (error instanceof ModelRateLimitError) return json(response, 429, { error: error.message });
       if (error instanceof ModelOutputError) return json(response, 502, { error: error.message });
       return json(response, 503, { error: 'Career Mentor couldn’t complete that request. Your work is still here. Please try again.' });
     }
@@ -76,11 +77,17 @@ export function createMentorServer({ model, mode }) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const mode = process.env.MENTOR_MODE ?? 'fixture';
   if (!['live', 'fixture'].includes(mode)) throw new Error('MENTOR_MODE must be live or fixture.');
-  if (mode === 'live' && !process.env.OPENAI_API_KEY) throw new Error('Set OPENAI_API_KEY for live mode.');
-  const model = mode === 'fixture' ? fixtureModel : openAIModel({
-    key: process.env.OPENAI_API_KEY,
-    model: process.env.OPENAI_MODEL ?? 'gpt-4.1-mini',
-  });
+  let model = fixtureModel;
+  if (mode === 'live') {
+    const provider = process.env.MENTOR_PROVIDER ?? (process.env.OPENROUTER_API_KEY ? 'openrouter' : 'openai');
+    if (provider === 'openrouter' && process.env.OPENROUTER_API_KEY) {
+      model = openRouterModel({ key: process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_MODEL });
+    } else if (provider === 'openai' && process.env.OPENAI_API_KEY) {
+      model = openAIModel({ key: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL ?? 'gpt-4.1-mini' });
+    } else {
+      throw new Error('Set MENTOR_PROVIDER to openrouter or openai and provide the corresponding API key.');
+    }
+  }
   const host = process.env.HOST ?? '127.0.0.1';
   const port = Number(process.env.PORT ?? 4173);
   createMentorServer({ model, mode }).listen(port, host, () => {

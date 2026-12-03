@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import test from 'node:test';
 import { createMentorServer } from '../server/index.js';
 import { fixtureModel } from '../server/fixture.js';
-import { openAIModel } from '../server/model.js';
+import { ModelRateLimitError, openAIModel, openRouterModel } from '../server/model.js';
 import { runWorkflow, workflows, ValidationError, ModelOutputError, profileMarkdown } from '../server/workflows.js';
 import {
   currentTopic, emptySession, loadSession, markTopic, profileChanged, progress, reconcileSteps, topics,
@@ -134,6 +134,30 @@ test('Responses adapter requests the versioned strict schema and disables respon
     },
   });
   assert.deepEqual(await runWorkflow('interview', ask, model), reply);
+});
+
+test('OpenRouter routes to free models with structured outputs and handles quota failures', async () => {
+  assert.throws(() => openRouterModel({ key: 'test-key', model: 'example/paid-model' }), /free router/);
+  const model = openRouterModel({
+    key: 'test-key',
+    fetcher: async (url, options) => {
+      assert.equal(url, 'https://openrouter.ai/api/v1/chat/completions');
+      assert.equal(options.headers.Authorization, 'Bearer test-key');
+      const body = JSON.parse(options.body);
+      assert.equal(body.model, 'openrouter/free');
+      assert.equal(body.provider.require_parameters, true);
+      assert.deepEqual(body.response_format, {
+        type: 'json_schema',
+        json_schema: { name: workflows.interview.version, strict: true, schema: workflows.interview.schema },
+      });
+      return { ok: true, json: async () => ({
+        choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(reply) } }],
+      }) };
+    },
+  });
+  assert.deepEqual(await runWorkflow('interview', ask, model), reply);
+  const capped = openRouterModel({ key: 'test-key', fetcher: async () => ({ status: 429, ok: false }) });
+  await assert.rejects(runWorkflow('interview', ask, capped), ModelRateLimitError);
 });
 
 test('HTTP returns usable errors for invalid input and upstream failures', async t => {
