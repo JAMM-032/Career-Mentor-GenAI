@@ -135,14 +135,16 @@ function sendAnswer() {
     }
     state.question = result.nextQuestion;
     state.suggestions = result.suggestions;
-    ui.notice = !result.quote ? 'You can try another answer or skip this topic.' :
+    ui.notice = !result.quote
+      ? topic === 'constraints' ? 'You can try another answer or skip this optional question.' : 'You can try another answer.'
+      :
       currentTopic(state) ? 'Your answer was added to Experiences.' : 'Interview complete. Your details are ready to review.';
   });
 }
 
 function skipTopic() {
   const topic = currentTopic(state);
-  if (!topic || state.pending) return;
+  if (topic !== 'constraints' || state.pending) return;
   markTopic(state, topic, true);
   const next = currentTopic(state);
   state.question = questions[next] ?? '';

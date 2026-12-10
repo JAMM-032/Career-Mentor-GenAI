@@ -68,7 +68,7 @@ export function shell(content, active, { busy, error, storageWarning, notice }) 
 export function interview(state, ctx) {
   const topic = currentTopic(state);
   const percent = state.addressed.length * 25;
-  const opening = 'Let’s explore what you enjoy and what you might like to try. You can answer in your own words or skip any topic. Interests, passions, and experiences outside computer science are welcome!';
+  const opening = 'Let’s explore what you enjoy and what you might like to try. Interests, passions, and experiences outside computer science are welcome. Please answer each topic in your own words; the practical constraints question is optional.';
   const messages = state.messages.map(message =>
     `<div class="bubble"><span class="sr-only">Mentor asked </span>${e(message.question)}</div>
     <div id="message-${e(message.id)}" tabindex="-1" class="bubble user transcript-message"><span class="sr-only">You said </span>${e(message.text)}${state.pending?.id === message.id ? '<small>Waiting for the mentor</small>' : ''}</div>`).join('');
@@ -80,7 +80,7 @@ export function interview(state, ctx) {
       <h2 class="card-title">Getting to know you <span class="card-sub">${state.addressed.length} of 4 topics addressed</span></h2>
       <div class="progress-row"><span>Interview coverage</span><span>${percent}%</span></div>
       ${meter(percent, 'Interview coverage')}
-      <p class="card-sub coverage-note">Coverage counts the topics you answered or chose to skip.</p>
+      <p class="card-sub coverage-note">Coverage tracks your answers to the four required topics.</p>
       <div class="conversation"><div class="bubble">${opening}</div>${messages}</div>
       ${topic && !state.pending ? `<div class="interview-next">
         <span class="eyebrow">${topic === 'constraints' ? 'Optional · ' : ''}${e(labels[topic])}</span>
@@ -90,7 +90,7 @@ export function interview(state, ctx) {
           <label class="sr-only" for="answer">Your answer</label><input id="answer" name="answer" maxlength="2000" required autocomplete="off" placeholder="Write your answer…" value="${e(ctx.answerDraft)}">
           ${submit('Send', ctx.busy)}
         </form>
-        ${actions(button(topic === 'constraints' ? 'Skip optional question' : 'Skip this topic', 'skip-topic', { secondary: true, busy: ctx.busy }))}
+        ${topic === 'constraints' ? actions(button('Skip optional question', 'skip-topic', { secondary: true, busy: ctx.busy })) : ''}
       </div>` : ''}
       ${topic && state.pending ? actions(
         button('Retry answer', 'retry-answer', { busy: ctx.busy }),
