@@ -5,7 +5,7 @@ export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => (
 })[char]);
 const e = escape;
 const costLabels = { free: 'Free', funded: 'Funded', paid: 'Paid', check: 'Check cost' };
-const phaseLabels = { near: 'Near-term steps', later: 'Longer-term progression' };
+const phaseLabels = { near: 'Near-term steps (start now or soon)', later: 'Longer-term steps (work towards over time - after previous steps)' };
 const guidance = 'General guidance to verify with your university careers service.';
 const disabled = busy => busy ? ' disabled' : '';
 
@@ -212,7 +212,7 @@ function optionCard(option, entries, ctx, state) {
       </dl>
       <p class="footnote">${guidance}</p>
       ${edit ? optionForm(option, ctx.busy) : actions(
-        button(state.roadmaps.some(plan => plan.option.id === option.id) ? 'Open roadmap' : 'Create roadmap', 'create-roadmap',
+        button(state.roadmaps.some(plan => plan.option.id === option.id) ? 'Open roadmap' : 'Create a roadmap for this option', 'create-roadmap',
           { id: option.id, busy: ctx.busy || (!state.reviewed && !state.roadmaps.some(plan => plan.option.id === option.id)) }),
         button('Edit option', 'edit-option', { id: option.id, secondary: true, busy: ctx.busy }),
         button('Reject option', 'reject-option', { id: option.id, secondary: true, busy: ctx.busy }))}`}
@@ -226,7 +226,7 @@ export function roadmaps(state, ctx) {
       <small>${stats.percent === 100 ? 'Completed' : stats.percent + '% complete'}</small>${meter(stats.percent, 'Progress for ' + plan.title)}</div>
       <span class="arrow" aria-hidden="true">›</span></a>`;
   }).join('');
-  return heading('Your career roadmaps', 'Turn career ideas into practical, achievable next steps.', ctx.mode) +
+  return heading('Create and manage your roadmaps', 'Turn career ideas into practical, achievable next steps.', ctx.mode) +
     `<section class="card list" aria-labelledby="your-roadmaps">
       <div class="item"><div><h2 class="card-title" id="your-roadmaps">Your roadmaps</h2><small>Plans you’re exploring this session</small></div></div>
       ${rows || '<p class="empty-list">Choose a career option to create your first roadmap.</p>'}
@@ -272,7 +272,7 @@ export function roadmapDetail(plan, state, ctx) {
     heading(plan.title, 'A practical path you can adapt as you learn.', ctx.mode) +
     `<section class="card narrow">
       <div class="section-heading"><div><h2 class="card-title">Your next steps</h2><p class="card-sub">${stats.done} of ${stats.total} steps complete</p></div>
-      <span class="pill">${stats.percent}% complete</span></div>
+      <div class="action-row"><span class="pill">${stats.percent}% complete</span>${button('Edit roadmap details', 'edit-plan', { secondary: true, busy: ctx.busy })}</div></div>
       ${meter(stats.percent, 'Roadmap progress')}
       <p>${e(plan.summary)}</p>${stepGroups}
       <p class="footnote">${guidance}</p>
@@ -282,7 +282,6 @@ export function roadmapDetail(plan, state, ctx) {
         field('Summary', 'summary', plan.summary, { max: 500, multiline: true }),
       ].join(''), ctx.busy) : ''}
       ${actions(button('Add a step', 'add-step', { secondary: true, busy: ctx.busy || plan.steps.length >= 24 }),
-        button('Edit roadmap', 'edit-plan', { secondary: true, busy: ctx.busy }),
         button('Delete roadmap', 'delete-plan', { secondary: true, busy: ctx.busy }))}
     </section>
     <section class="card narrow">
