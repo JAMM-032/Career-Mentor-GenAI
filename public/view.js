@@ -68,7 +68,7 @@ export function shell(content, active, { busy, error, storageWarning, notice }) 
 export function interview(state, ctx) {
   const topic = currentTopic(state);
   const percent = state.addressed.length * 25;
-  const opening = 'Let’s explore what you enjoy and what you might like to try. You can answer in your own words or skip any topic.';
+  const opening = 'Let’s explore what you enjoy and what you might like to try. You can answer in your own words or skip any topic. Interests, passions, and experiences outside computer science are welcome!';
   const messages = state.messages.map(message =>
     `<div class="bubble"><span class="sr-only">Mentor asked </span>${e(message.question)}</div>
     <div id="message-${e(message.id)}" tabindex="-1" class="bubble user transcript-message"><span class="sr-only">You said </span>${e(message.text)}${state.pending?.id === message.id ? '<small>Waiting for the mentor</small>' : ''}</div>`).join('');
