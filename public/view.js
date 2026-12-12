@@ -83,7 +83,7 @@ export function interview(state, ctx) {
       <p class="card-sub coverage-note">Coverage tracks your answers to the four required topics.</p>
       <div class="conversation"><div class="bubble">${opening}</div>${messages}</div>
       ${topic && !state.pending ? `<div class="interview-next">
-        <span class="eyebrow">${topic === 'constraints' ? 'Optional · ' : ''}${e(labels[topic])}</span>
+        <span class="eyebrow">${topic === 'constraints' ? 'Optional question · ' : ''}${e(topic === 'constraints' ? 'Plan considerations' : labels[topic])}</span>
         <div class="bubble current-question">${e(state.question)}</div>
         ${suggestions ? `<p class="eyebrow">Suggested responses</p><div class="suggestions">${suggestions}</div>` : ''}
         <form class="composer" data-form="interview">
@@ -134,6 +134,7 @@ export function experiences(state, ctx) {
       <a class="memory-link" href="#/memory"><span><strong>Stored information</strong><small>Review what Career Mentor uses for suggestions</small></span><span class="arrow" aria-hidden="true">›</span></a>
     </section>
     <section class="card narrow">
+      <p class="experience-help">An experience can be any project, hobby, volunteering, or work you’ve done. It doesn’t need to be on your CV.</p>
       ${ctx.editor?.kind === 'entry' && !ctx.editor.id ? entryForm(null, ctx.busy) : actions(button('Add an experience', 'add-entry', { secondary: true, busy: ctx.busy }))}
       <div class="handoff">
         ${complete && state.entries.length ? `<p>${state.reviewed ? 'Your profile is ready to use.' : 'Happy with these details? Confirm them before you explore career options.'}</p>

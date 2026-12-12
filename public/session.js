@@ -13,7 +13,7 @@ export const questions = {
   passions: 'Can you tell me about something you enjoyed doing and what made it enjoyable?',
   skills: 'What do you feel comfortable doing, or what have you learned by trying something new?',
   aspirations: 'What would you like to explore or do more of over the next few years?',
-  constraints: 'Optional: Is there anything a plan should take into account, such as limited time, needing free or low-cost options, access to equipment or opportunities, or visa status and right-to-work requirements in the UK? You can skip this if nothing comes to mind.',
+  constraints: 'Is there anything we should keep in mind when suggesting a plan? For example, not having much time, needing free or low-cost options, limited access to equipment or opportunities, or visa and right-to-work requirements in the UK. You can skip this if none of these apply.',
 };
 export const starterReplies = {
   interests: ['Creative projects', 'Solving technical problems'],
