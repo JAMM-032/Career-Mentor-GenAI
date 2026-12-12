@@ -113,7 +113,7 @@ function validInterview(result, input) {
   if (result.quote && !input.answer.includes(result.quote)) return false;
   const needsQuestion = !result.quote || input.nextTopic !== null;
   return needsQuestion
-    ? guidance(result.nextQuestion, 300) && /^[^?]+\?$/.test(result.nextQuestion.trim())
+    ? guidance(result.nextQuestion, 300) && /^[^?]+\?(?:\s[^?]+)?$/.test(result.nextQuestion.trim())
     : result.nextQuestion === '';
 }
 

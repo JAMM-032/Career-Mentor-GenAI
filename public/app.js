@@ -447,6 +447,9 @@ window.addEventListener('hashchange', () => {
 });
 
 render();
+// A reload can interrupt the request after the answer has been saved as pending.
+// Resume it on startup so the transcript cannot remain stuck waiting forever.
+if (state.pending) sendAnswer();
 fetch('/api/config').then(response => response.json()).then(({ mode }) => {
   ui.mode = mode;
   render();

@@ -57,6 +57,22 @@ test('interview rejects invented quotes, repeated prompts and invalid answers', 
   assert.equal(result.nextQuestion, 'What subjects, projects or activities have caught your interest lately?');
 });
 
+test('practice interview advances from aspirations through optional constraints', async () => {
+  const aspirations = await runWorkflow('interview', {
+    topic: 'aspirations', nextTopic: 'constraints', question: 'What would you like to explore?',
+    answer: 'I want to try research.',
+  }, fixtureModel);
+  assert.equal(aspirations.quote, 'I want to try research.');
+  assert.equal(aspirations.nextQuestion, 'Optional: Is there anything a plan should take into account, such as limited time, needing free or low-cost options, access to equipment or opportunities, or visa status and right-to-work requirements in the UK? You can skip this if nothing comes to mind.');
+
+  const constraints = await runWorkflow('interview', {
+    topic: 'constraints', nextTopic: null, question: aspirations.nextQuestion,
+    answer: 'I need free options.',
+  }, fixtureModel);
+  assert.equal(constraints.quote, 'I need free options.');
+  assert.equal(constraints.nextQuestion, '');
+});
+
 test('edited profiles are the source of model input and missing evidence is rejected', async () => {
   const options = (await runWorkflow('options', { profile }, fixtureModel)).options;
   const edited = [{ id: 'updated', category: 'interests', text: 'I like *data* projects.' }];
