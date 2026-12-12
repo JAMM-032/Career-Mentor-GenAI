@@ -1,4 +1,7 @@
 import { categories } from '../public/session.js';
+import { readFileSync } from 'node:fs';
+
+const loadPrompt = name => readFileSync(new URL('./prompts/' + name + '.txt', import.meta.url), 'utf8').trim();
 
 const string = { type: 'string' };
 const array = items => ({ type: 'array', items });
@@ -19,24 +22,24 @@ export const workflows = {
   interview: {
     version: 'interview_v1',
     schema: object({ quote: string, nextQuestion: string, suggestions: array(string) }),
-    prompt: 'Extract one exact contiguous excerpt from answer that is relevant to topic, or return an empty quote if there is no relevant detail. Preserve punctuation and case. When there is no quote, ask one supportive, open question about topic again. Otherwise ask one open question about nextTopic, or leave it empty if nextTopic is null. Offer at most three short optional answer starters. Do not give career suggestions.',
+    prompt: loadPrompt('interview'),
   },
   options: {
     version: 'options_v1',
     schema: object({
       options: array(object({ ...guidanceFields, why: string, evidenceIds: array(string) })),
     }),
-    prompt: 'Suggest exactly three unranked, materially different career directions for a first-year computer science student. Include a less obvious path where the evidence supports it. For each, give one to four concise items per list and cite one to three relevant profile IDs. Use interests, passions, skills and aspirations as evidence of fit, and constraints to keep options accessible. If only constraints were provided, explain that the directions are broad explorations shaped by those constraints. Explain the connection without quoting directly. Present qualifications as typical or optional and progression as variable. Do not infer personal traits, demographic attributes, budget or certainty about the job market.',
+    prompt: loadPrompt('options'),
   },
   roadmap: {
     version: 'roadmap_v1',
     schema: planSchema,
-    prompt: 'Create a practical draft roadmap for the selected option. Return a short summary plus two to six actionable steps, with at least one near-term and one longer-term step. Set existingId to the empty string. Label cost free, funded, paid or check. Honour the profile’s time, cost and access constraints. Do not assume access to equipment, unpaid placements, or paid qualifications. Include low-cost routes where feasible and do not quote personal evidence.',
+    prompt: loadPrompt('roadmap'),
   },
   revision: {
     version: 'revision_v1',
     schema: planSchema,
-    prompt: 'Revise the current roadmap according to request and the active profile constraints. Keep useful unrelated steps. Return the complete proposed roadmap with two to six steps and at least one in each phase. Reuse an existingId only for a step with identical text and phase. Use an empty existingId for every changed or new step. Label cost free, funded, paid or check. Do not quote personal evidence. The student must approve this draft before it is applied.',
+    prompt: loadPrompt('revision'),
   },
 };
 
@@ -110,7 +113,7 @@ function validInterview(result, input) {
   if (result.quote && !input.answer.includes(result.quote)) return false;
   const needsQuestion = !result.quote || input.nextTopic !== null;
   return needsQuestion
-    ? guidance(result.nextQuestion, 300) && /^[^?]+\?$/.test(result.nextQuestion.trim())
+    ? guidance(result.nextQuestion, 300) && /^[^?]+\?(?:\s[^?]+)?$/.test(result.nextQuestion.trim())
     : result.nextQuestion === '';
 }
 

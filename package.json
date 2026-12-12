@@ -6,6 +6,7 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "start": "node server/index.js",
+    "live": "node --env-file=.env server/index.js",
     "test": "node --test test/workflows.test.js"
   }
 }

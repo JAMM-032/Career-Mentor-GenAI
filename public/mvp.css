@@ -113,6 +113,7 @@ progress.progress::-moz-progress-bar { background: #5363d8; border-radius: inher
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.experience-help { max-width: 1050px; margin: 0 0 12px; padding: 11px 14px; border-radius: 9px; background: var(--blue-soft); color: var(--ink); font-size: 13px; }
 .memory-card .topic-grid { margin-top: 14px; }
 .topic { min-width: 0; }
 .topic h3 { margin: 0 0 6px; font-size: 14px; }

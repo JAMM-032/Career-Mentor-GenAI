@@ -80,8 +80,8 @@ export const fixtureModel = {
         ? input.answer.trim().slice(0, 1000) : '';
       const next = quote ? input.nextTopic : input.topic;
       const tailored = next === 'passions' && /interactive|art/i.test(input.answer)
-        ? 'What did you enjoy most about bringing the artwork and code together?' : questions[next];
-      return { quote, nextQuestion: next ? tailored : '', suggestions: starterReplies[next] ?? [] };
+        ? 'What did you enjoy most about bringing the artwork and code together?' : questions[next] ?? '';
+      return { quote, nextQuestion: tailored, suggestions: starterReplies[next] ?? [] };
     }
     if (name === 'options') return optionFixtures(input.profile);
     if (name === 'roadmap') {

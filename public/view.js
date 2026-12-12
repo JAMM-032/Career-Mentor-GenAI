@@ -1,11 +1,11 @@
-import { currentTopic, labels, progress } from './session.js';
+import { currentTopic, labels, progress, topics } from './session.js';
 
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 const e = escape;
 const costLabels = { free: 'Free', funded: 'Funded', paid: 'Paid', check: 'Check cost' };
-const phaseLabels = { near: 'Near-term steps', later: 'Longer-term progression' };
+const phaseLabels = { near: 'Near-term steps (start now or soon)', later: 'Longer-term steps (work towards over time - after previous steps)' };
 const guidance = 'General guidance to verify with your university careers service.';
 const disabled = busy => busy ? ' disabled' : '';
 
@@ -67,8 +67,8 @@ export function shell(content, active, { busy, error, storageWarning, notice }) 
 
 export function interview(state, ctx) {
   const topic = currentTopic(state);
-  const percent = state.addressed.length * 25;
-  const opening = 'Let’s explore what you enjoy and what you might like to try. You can answer in your own words or skip any topic.';
+  const percent = Math.round(state.addressed.length / topics.length * 100);
+  const opening = 'Let’s explore what you enjoy and what you might like to try. Interests, passions, and experiences outside computer science are welcome. Please answer each topic in your own words; the practical constraints question is optional.';
   const messages = state.messages.map(message =>
     `<div class="bubble"><span class="sr-only">Mentor asked </span>${e(message.question)}</div>
     <div id="message-${e(message.id)}" tabindex="-1" class="bubble user transcript-message"><span class="sr-only">You said </span>${e(message.text)}${state.pending?.id === message.id ? '<small>Waiting for the mentor</small>' : ''}</div>`).join('');
@@ -77,20 +77,20 @@ export function interview(state, ctx) {
   const ready = percent === 100;
   return heading('Discover your interests & strengths', 'A guided conversation to help you explore career directions.', ctx.mode) +
     `<section class="card chat">
-      <h2 class="card-title">Getting to know you <span class="card-sub">${state.addressed.length} of 4 topics addressed</span></h2>
+      <h2 class="card-title">Getting to know you <span class="card-sub">${state.addressed.length} of ${topics.length} topics addressed</span></h2>
       <div class="progress-row"><span>Interview coverage</span><span>${percent}%</span></div>
       ${meter(percent, 'Interview coverage')}
-      <p class="card-sub coverage-note">Coverage counts the topics you answered or chose to skip.</p>
+      <p class="card-sub coverage-note">Coverage tracks your answers to the ${topics.length} required topics.</p>
       <div class="conversation"><div class="bubble">${opening}</div>${messages}</div>
       ${topic && !state.pending ? `<div class="interview-next">
-        <span class="eyebrow">${topic === 'constraints' ? 'Optional · ' : ''}${e(labels[topic])}</span>
+        <span class="eyebrow">${topic === 'constraints' ? 'Optional question · ' : ''}${e(topic === 'constraints' ? 'Plan considerations' : labels[topic])}</span>
         <div class="bubble current-question">${e(state.question)}</div>
         ${suggestions ? `<p class="eyebrow">Suggested responses</p><div class="suggestions">${suggestions}</div>` : ''}
         <form class="composer" data-form="interview">
           <label class="sr-only" for="answer">Your answer</label><input id="answer" name="answer" maxlength="2000" required autocomplete="off" placeholder="Write your answer…" value="${e(ctx.answerDraft)}">
           ${submit('Send', ctx.busy)}
         </form>
-        ${actions(button(topic === 'constraints' ? 'Skip optional question' : 'Skip this topic', 'skip-topic', { secondary: true, busy: ctx.busy }))}
+        ${topic === 'constraints' ? actions(button('Skip optional question', 'skip-topic', { secondary: true, busy: ctx.busy })) : ''}
       </div>` : ''}
       ${topic && state.pending ? actions(
         button('Retry answer', 'retry-answer', { busy: ctx.busy }),
@@ -123,7 +123,7 @@ function source(entry) {
 export function experiences(state, ctx) {
   const rows = state.entries.map((entry, index) => `<a class="item${index === 0 ? ' featured' : ''}" data-experience data-search="${e((labels[entry.category] + ' ' + entry.text).toLowerCase())}" href="#/experiences/${e(entry.id)}">
     <div><strong>${e(labels[entry.category])}</strong><small class="experience-excerpt">${e(entry.text)}</small></div><span class="arrow" aria-hidden="true">›</span></a>`).join('');
-  const complete = state.addressed.length === 4;
+  const complete = state.addressed.length === topics.length;
   return heading('Your experiences', 'Review what came from your interview and manage what Career Mentor uses.', ctx.mode) +
     `<section class="card list history-card">
       <div class="history-head"><div class="history-title"><h2 class="card-title">Conversation history</h2><span class="topic-count">${state.entries.length} ${state.entries.length === 1 ? 'detail' : 'details'}</span></div>
@@ -134,11 +134,12 @@ export function experiences(state, ctx) {
       <a class="memory-link" href="#/memory"><span><strong>Stored information</strong><small>Review what Career Mentor uses for suggestions</small></span><span class="arrow" aria-hidden="true">›</span></a>
     </section>
     <section class="card narrow">
+      <p class="experience-help">An experience can be any project, hobby, volunteering, or work you’ve done. It doesn’t need to be on your CV.</p>
       ${ctx.editor?.kind === 'entry' && !ctx.editor.id ? entryForm(null, ctx.busy) : actions(button('Add an experience', 'add-entry', { secondary: true, busy: ctx.busy }))}
       <div class="handoff">
         ${complete && state.entries.length ? `<p>${state.reviewed ? 'Your profile is ready to use.' : 'Happy with these details? Confirm them before you explore career options.'}</p>
           ${state.reviewed ? link('Explore career options', '#/roadmaps') : button('Confirm profile and explore options', 'review-profile', { busy: ctx.busy })}`
-        : `<p>${complete ? 'Add at least one detail before exploring career options.' : 'Finish the four interview topics before exploring career options.'}</p>
+        : `<p>${complete ? 'Add at least one detail before exploring career options.' : `Finish all ${topics.length} interview topics before exploring career options.`}</p>
           ${complete ? '' : link('Return to interview', '#/interview')}`}
       </div>
     </section>`;
@@ -159,6 +160,7 @@ export function memory(state, ctx) {
   const groups = [
     { label: labels.interests, topics: ['interests'] },
     { label: labels.skills, topics: ['skills'] },
+    { label: labels.skills_to_develop, topics: ['skills_to_develop'] },
     { label: 'Passions & aspirations', topics: ['passions', 'aspirations'] },
     { label: labels.constraints, topics: ['constraints'] },
   ];
@@ -212,7 +214,7 @@ function optionCard(option, entries, ctx, state) {
       </dl>
       <p class="footnote">${guidance}</p>
       ${edit ? optionForm(option, ctx.busy) : actions(
-        button(state.roadmaps.some(plan => plan.option.id === option.id) ? 'Open roadmap' : 'Create roadmap', 'create-roadmap',
+        button(state.roadmaps.some(plan => plan.option.id === option.id) ? 'Open roadmap' : 'Create a roadmap for this option', 'create-roadmap',
           { id: option.id, busy: ctx.busy || (!state.reviewed && !state.roadmaps.some(plan => plan.option.id === option.id)) }),
         button('Edit option', 'edit-option', { id: option.id, secondary: true, busy: ctx.busy }),
         button('Reject option', 'reject-option', { id: option.id, secondary: true, busy: ctx.busy }))}`}
@@ -226,7 +228,7 @@ export function roadmaps(state, ctx) {
       <small>${stats.percent === 100 ? 'Completed' : stats.percent + '% complete'}</small>${meter(stats.percent, 'Progress for ' + plan.title)}</div>
       <span class="arrow" aria-hidden="true">›</span></a>`;
   }).join('');
-  return heading('Your career roadmaps', 'Turn career ideas into practical, achievable next steps.', ctx.mode) +
+  return heading('Create and manage your roadmaps', 'Turn career ideas into practical, achievable next steps.', ctx.mode) +
     `<section class="card list" aria-labelledby="your-roadmaps">
       <div class="item"><div><h2 class="card-title" id="your-roadmaps">Your roadmaps</h2><small>Plans you’re exploring this session</small></div></div>
       ${rows || '<p class="empty-list">Choose a career option to create your first roadmap.</p>'}
@@ -272,7 +274,7 @@ export function roadmapDetail(plan, state, ctx) {
     heading(plan.title, 'A practical path you can adapt as you learn.', ctx.mode) +
     `<section class="card narrow">
       <div class="section-heading"><div><h2 class="card-title">Your next steps</h2><p class="card-sub">${stats.done} of ${stats.total} steps complete</p></div>
-      <span class="pill">${stats.percent}% complete</span></div>
+      <div class="action-row"><span class="pill">${stats.percent}% complete</span>${button('Edit roadmap details', 'edit-plan', { secondary: true, busy: ctx.busy })}</div></div>
       ${meter(stats.percent, 'Roadmap progress')}
       <p>${e(plan.summary)}</p>${stepGroups}
       <p class="footnote">${guidance}</p>
@@ -282,7 +284,6 @@ export function roadmapDetail(plan, state, ctx) {
         field('Summary', 'summary', plan.summary, { max: 500, multiline: true }),
       ].join(''), ctx.busy) : ''}
       ${actions(button('Add a step', 'add-step', { secondary: true, busy: ctx.busy || plan.steps.length >= 24 }),
-        button('Edit roadmap', 'edit-plan', { secondary: true, busy: ctx.busy }),
         button('Delete roadmap', 'delete-plan', { secondary: true, busy: ctx.busy }))}
     </section>
     <section class="card narrow">

@@ -21,8 +21,9 @@ const findPlan = id => state.roadmaps.find(plan => plan.id === id);
 const currentPlan = () => findPlan(route()[1]);
 const canGenerate = () => state.reviewed && state.addressed.length === topics.length && state.entries.length > 0;
 const nextAfter = topic => {
+  if (topic === 'constraints') return topics.find(item => !state.addressed.some(entry => entry.topic === item)) ?? null;
   const remaining = topics.slice(topics.indexOf(topic) + 1);
-  return topic === 'constraints' ? null : remaining[0] ?? 'constraints';
+  return remaining[0] ?? 'constraints';
 };
 
 function save() {
@@ -135,14 +136,16 @@ function sendAnswer() {
     }
     state.question = result.nextQuestion;
     state.suggestions = result.suggestions;
-    ui.notice = !result.quote ? 'You can try another answer or skip this topic.' :
+    ui.notice = !result.quote
+      ? topic === 'constraints' ? 'You can try another answer or skip this optional question.' : 'You can try another answer.'
+      :
       currentTopic(state) ? 'Your answer was added to Experiences.' : 'Interview complete. Your details are ready to review.';
   });
 }
 
 function skipTopic() {
   const topic = currentTopic(state);
-  if (!topic || state.pending) return;
+  if (topic !== 'constraints' || state.pending) return;
   markTopic(state, topic, true);
   const next = currentTopic(state);
   state.question = questions[next] ?? '';
@@ -445,6 +448,9 @@ window.addEventListener('hashchange', () => {
 });
 
 render();
+// A reload can interrupt the request after the answer has been saved as pending.
+// Resume it on startup so the transcript cannot remain stuck waiting forever.
+if (state.pending) sendAnswer();
 fetch('/api/config').then(response => response.json()).then(({ mode }) => {
   ui.mode = mode;
   render();
