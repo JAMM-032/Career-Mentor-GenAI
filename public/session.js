@@ -1,25 +1,28 @@
 export const sessionKey = 'career-mentor-session-v1';
-export const topics = ['interests', 'passions', 'skills', 'aspirations'];
+export const topics = ['interests', 'passions', 'skills', 'aspirations', 'skills_to_develop'];
 export const categories = [...topics, 'constraints'];
 export const labels = {
   interests: 'Interests',
   passions: 'Passions',
-  skills: 'Skills and strengths',
+  skills: 'Skills I have',
   aspirations: 'Aspirations',
+  skills_to_develop: 'Skills I want to develop',
   constraints: 'Practical constraints',
 };
 export const questions = {
   interests: 'What subjects, projects or activities have caught your interest lately?',
   passions: 'Can you tell me about something you enjoyed doing and what made it enjoyable?',
-  skills: 'What do you feel comfortable doing, or what have you learned by trying something new?',
+  skills: 'What skills do you already use or feel comfortable with? They can come from coursework, projects, hobbies or work.',
   aspirations: 'What would you like to explore or do more of over the next few years?',
+  skills_to_develop: 'What skill would you like to learn or get better at? It can be technical or creative, and you do not need any experience with it yet.',
   constraints: 'Is there anything we should keep in mind when suggesting a plan? For example, not having much time, needing free or low-cost options, limited access to equipment or opportunities, or visa and right-to-work requirements in the UK. You can skip this if none of these apply.',
 };
 export const starterReplies = {
   interests: ['Creative projects', 'Solving technical problems'],
   passions: ['Making things', 'Finding out how things work'],
-  skills: ['Programming', 'Working with others'],
+  skills: ['Basic Python', 'Explaining ideas to others'],
   aspirations: ['Try research', 'Build practical experience'],
+  skills_to_develop: ['Learn Python', 'Get better at presenting ideas'],
   constraints: ['Free options', 'Flexible hours'],
 };
 
@@ -27,6 +30,7 @@ export const uid = () => crypto.randomUUID();
 
 export function emptySession() {
   return {
+    version: 2,
     messages: [], entries: [], addressed: [], constraintsDone: false,
     pending: null, question: questions.interests, suggestions: starterReplies.interests,
     reviewed: false, options: [], roadmaps: [], history: [], preview: null,
@@ -37,7 +41,17 @@ export function loadSession(storage) {
   try {
     const saved = JSON.parse(storage.getItem(sessionKey));
     if (saved && Array.isArray(saved.messages) && Array.isArray(saved.entries) &&
-        Array.isArray(saved.addressed) && Array.isArray(saved.roadmaps)) return saved;
+        Array.isArray(saved.addressed) && Array.isArray(saved.roadmaps)) {
+      if (saved.version !== 2) {
+        saved.version = 2;
+        const topic = currentTopic(saved);
+        if (topic === 'skills_to_develop' && !saved.pending) {
+          saved.question = questions[topic];
+          saved.suggestions = starterReplies[topic];
+        }
+      }
+      return saved;
+    }
   } catch {
     return emptySession();
   }

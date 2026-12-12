@@ -21,8 +21,9 @@ const findPlan = id => state.roadmaps.find(plan => plan.id === id);
 const currentPlan = () => findPlan(route()[1]);
 const canGenerate = () => state.reviewed && state.addressed.length === topics.length && state.entries.length > 0;
 const nextAfter = topic => {
+  if (topic === 'constraints') return topics.find(item => !state.addressed.some(entry => entry.topic === item)) ?? null;
   const remaining = topics.slice(topics.indexOf(topic) + 1);
-  return topic === 'constraints' ? null : remaining[0] ?? 'constraints';
+  return remaining[0] ?? 'constraints';
 };
 
 function save() {
