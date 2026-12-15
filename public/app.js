@@ -3,6 +3,8 @@ import {
   profileChanged, questions, reconcileSteps, requestCareerEvidence, sessionKey, starterReplies, topics, uid,
 } from './session.js';
 import { experienceDetail, experiences, interview, memory, missing, roadmapDetail, roadmaps, shell } from './view.js';
+import { getSettings, hasSettings, initSettings } from './settings.js';
+import { askMentor } from './mentor.js';
 
 const app = document.querySelector('#app');
 let storage;
@@ -10,7 +12,7 @@ try { storage = window.sessionStorage; } catch { /* Private or restricted browse
 let state = loadSession(storage);
 let controller = null;
 const ui = {
-  mode: '', busy: '', error: '', notice: '', editor: null, search: '', answerDraft: '',
+  mode: 'pages', busy: '', error: '', notice: '', editor: null, search: '', answerDraft: '',
   storageWarning: !storage,
 };
 
@@ -71,7 +73,7 @@ function render({ focus = false, selector = '' } = {}) {
   } else {
     content = interview(state, ui);
   }
-  app.innerHTML = shell(content, active, ui);
+  app.innerHTML = shell(content, active, { ...ui, hasApiKey: hasSettings() });
   filterExperiences();
   if (selector) app.querySelector(selector)?.focus();
   else if (focus) focusContent();
@@ -87,20 +89,14 @@ async function call(name, payload, pendingText, onSuccess) {
   render();
   const initialPage = location.hash;
   try {
-    const response = await fetch('/api/' + name, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload), signal: active.signal,
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Please try again.');
+    const settings = getSettings();
+    const data = await askMentor(name, payload, settings, active.signal);
     if (active.signal.aborted) return;
     onSuccess(data, location.hash === initialPage);
     save();
   } catch (error) {
     if (active.signal.aborted) return;
-    ui.error = error instanceof TypeError
-      ? 'Career Mentor could not reach the server. Your work is still here. Please try again.'
-      : error.message;
+    ui.error = error.message;
   } finally {
     if (controller === active) {
       controller = null;
@@ -404,6 +400,12 @@ app.addEventListener('click', event => {
   handlers[control.dataset.action]?.(control.dataset.id, control);
 });
 
+document.addEventListener('mentor-settings-changed', event => {
+  ui.mode = event.detail.apiUrl && event.detail.apiKey && event.detail.model ? 'live' : 'pages';
+  render();
+  if (state.pending && ui.mode === 'live') sendAnswer();
+});
+
 app.addEventListener('submit', event => {
   event.preventDefault();
   const form = event.target;
@@ -451,14 +453,10 @@ window.addEventListener('hashchange', () => {
   render({ focus: true });
 });
 
+initSettings();
 render();
 // A reload can interrupt the request after the answer has been saved as pending.
 // Resume it on startup so the transcript cannot remain stuck waiting forever.
-if (state.pending) sendAnswer();
-fetch('/api/config').then(response => response.json()).then(({ mode }) => {
-  ui.mode = mode;
-  render();
-}).catch(() => {
-  ui.error = 'Career Mentor could not connect to its server. Please reload to retry.';
-  render();
-});
+ui.mode = hasSettings() ? 'live' : 'pages';
+render();
+if (state.pending && hasSettings()) sendAnswer();

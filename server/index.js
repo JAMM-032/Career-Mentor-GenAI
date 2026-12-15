@@ -7,7 +7,7 @@ import { runWorkflow, workflows, ValidationError, ModelOutputError } from './wor
 
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html']],
-  ...['app', 'session', 'view'].map(name => ['/' + name + '.js', [name + '.js', 'text/javascript']]),
+  ...['app', 'session', 'view', 'settings', 'mentor'].map(name => ['/' + name + '.js', [name + '.js', 'text/javascript']]),
   ...['styles', 'polish', 'mvp'].map(name => ['/' + name + '.css', [name + '.css', 'text/css']]),
 ]);
 const setHeaders = (response, type) => {
@@ -15,7 +15,7 @@ const setHeaders = (response, type) => {
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Referrer-Policy', 'no-referrer');
-  response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+  response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https: http:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
 };
 
 function json(response, status, payload) {
