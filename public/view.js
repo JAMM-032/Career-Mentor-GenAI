@@ -20,7 +20,7 @@ const textList = values => `<ul class="plain-list">${values.map(value => `<li>${
 
 function heading(title, subtitle, mode) {
   return `<div class="page-head"><div><h1 tabindex="-1">${e(title)}</h1><p>${e(subtitle)}</p></div>
-    <div class="head-actions"><span class="saved">${mode === 'fixture' ? 'Practice mode' : 'This session'}</span><span class="top-avatar" aria-hidden="true">S</span></div></div>`;
+    <div class="head-actions"><span class="saved">${mode === 'pages' ? 'API settings required' : 'Live AI'}</span><span class="top-avatar" aria-hidden="true">S</span></div></div>`;
 }
 
 function meter(value, label) {
@@ -48,7 +48,7 @@ function back(label, href) {
   return `<a class="back" href="${href}"><span aria-hidden="true">← </span>${label}</a>`;
 }
 
-export function shell(content, active, { busy, error, storageWarning, notice }) {
+export function shell(content, active, { busy, error, storageWarning, notice, hasApiKey }) {
   const tabs = [['interview', '◉', 'Interview'], ['experiences', '◷', 'Experiences'], ['roadmaps', '↗', 'Roadmaps']];
   const nav = tabs.map(([key, icon, name]) =>
     `<a href="#/${key}"${active === key ? ' class="active" aria-current="page"' : ''}><span aria-hidden="true">${icon}</span>${name}</a>`).join('');
@@ -56,6 +56,8 @@ export function shell(content, active, { busy, error, storageWarning, notice }) 
     <div class="brand"><span class="brandmark" aria-hidden="true">C</span>Career Mentor</div>
     <div><div class="eyebrow">Workspace</div><nav class="nav" aria-label="Workspace">${nav}</nav></div>
     <div class="sidebar-footer"><div class="profile"><div class="avatar" aria-hidden="true">S</div><div><b>Student workspace</b><small>First-year exploration</small></div></div>
+    <button type="button" id="settings-btn" class="settings-button" data-action="settings" title="${hasApiKey ? 'Settings (API configured)' : 'Settings — API URL, key and model required'}" aria-label="${hasApiKey ? 'Settings, API configured' : 'Settings, configure API URL, key and model'}">
+      <span id="key-status" class="status-dot${hasApiKey ? ' ok' : ''}" aria-hidden="true"></span>Settings${hasApiKey ? ' · API configured' : ''}</button>
     <button type="button" class="end-session" data-action="end-session">End session</button></div>
     </aside><main id="main" tabindex="-1">
       ${storageWarning ? '<p class="feedback" role="alert">Session storage is unavailable. Your work is available until you reload or leave this page.</p>' : ''}
@@ -97,7 +99,7 @@ export function interview(state, ctx) {
         button('Edit answer', 'edit-pending', { secondary: true, busy: ctx.busy })) : ''}
       ${ready ? `<div class="handoff"><p>Review what the mentor took from your answers before exploring career options.</p>
       ${link('Review your experiences', '#/experiences')}</div>` : ''}
-      <p class="footnote">${ctx.mode === 'live' ? 'The mentor processes your responses with an AI service. Share only what you’re comfortable including.' : 'Practice mode uses sample responses. You can review and edit your profile before continuing.'}</p>
+      <p class="footnote">${ctx.mode === 'pages' ? 'Enter your API URL, key and model name in Settings to continue. Your responses are sent directly to that API.' : 'The mentor sends your responses to your configured AI API. Share only what you’re comfortable including.'}</p>
     </section>`;
 }
 

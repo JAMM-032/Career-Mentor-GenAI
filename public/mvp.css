@@ -49,6 +49,24 @@ main:focus, h1:focus { outline: none; }
 }
 .end-session:hover { background: var(--blue-soft); color: var(--blue); }
 .saved { color: #376e5e; font-size: 12px; }
+.settings-button { justify-self: start; display: inline-flex; align-items: center; gap: 9px; border: 0; border-radius: 7px; padding: 8px; background: transparent; color: var(--muted); cursor: pointer; font: inherit; font-size: 13px; }
+.settings-button:hover { background: var(--blue-soft); color: var(--blue); }
+.status-dot { width: 9px; height: 9px; border-radius: 50%; background: #c5cad6; }
+.status-dot.ok { background: #37856e; }
+
+.settings-dialog { width: min(480px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 10px 40px #20243a33; }
+.settings-dialog::backdrop { background: #20243a66; }
+.settings-form { display: flex; flex-direction: column; gap: 16px; padding: 20px; }
+.settings-form h2 { margin: 0; font-size: 18px; }
+.settings-field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.settings-field > span:first-child { font-weight: 600; }
+.settings-field small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.settings-field input, .settings-field select { width: 100%; min-width: 0; }
+.settings-input-row { display: flex; gap: 6px; }
+.settings-input-row input { flex: 1; }
+.settings-mini { padding: 7px 10px; font-size: 12px; }
+.settings-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.settings-spacer { flex: 1; }
 .page-head p, .card-sub, .item small, .memory-link small { color: var(--muted); font-size: 13px; }
 .card-title { font-size: 15px; }
 .topic-count, .pill, .footnote { font-size: 12px; }

@@ -11,6 +11,39 @@ const sharedInstructions = [
 
 export class ModelRateLimitError extends Error {}
 
+// Generic OpenAI-compatible Chat Completions endpoint. API_URL is the full
+// endpoint URL (for example, https://api.openai.com/v1/chat/completions).
+export function apiModel({ url, key, model, fetcher = fetch }) {
+  return {
+    async generate(_name, workflow, input) {
+      if (!key) throw new Error('Missing model credentials');
+      if (!url) throw new Error('Missing API_URL');
+      if (!model) throw new Error('Missing MODEL');
+      const response = await fetcher(url, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          messages: chatMessages(workflow, input),
+          response_format: {
+            type: 'json_schema',
+            json_schema: { name: workflow.version, schema: workflow.schema, strict: true },
+          },
+          max_tokens: 2600,
+        }),
+        signal: AbortSignal.timeout(35_000),
+      });
+      if (response.status === 429 || response.status === 402) {
+        throw new ModelRateLimitError('The live mentor has reached its usage limit. Your work is still here.');
+      }
+      if (!response.ok) throw new Error('Model request failed (' + response.status + ')');
+      const result = await response.json();
+      const choice = result.choices?.[0];
+      return readDraft(choice?.finish_reason === 'stop' && !choice.message?.refusal ? choice.message?.content : undefined);
+    },
+  };
+}
+
 function readDraft(text) {
   if (typeof text !== 'string' || !text.trim()) {
     throw new ModelOutputError('The mentor could not finish this draft. Please try again.');
