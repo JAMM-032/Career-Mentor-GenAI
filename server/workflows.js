@@ -20,24 +20,24 @@ const guidanceFields = {
 
 export const workflows = {
   interview: {
-    version: 'interview_v1',
+    version: 'interview_v2',
     schema: object({ quote: string, nextQuestion: string, suggestions: array(string) }),
     prompt: loadPrompt('interview'),
   },
   options: {
-    version: 'options_v1',
+    version: 'options_v3',
     schema: object({
       options: array(object({ ...guidanceFields, why: string, evidenceIds: array(string) })),
     }),
     prompt: loadPrompt('options'),
   },
   roadmap: {
-    version: 'roadmap_v1',
+    version: 'roadmap_v2',
     schema: planSchema,
     prompt: loadPrompt('roadmap'),
   },
   revision: {
-    version: 'revision_v1',
+    version: 'revision_v2',
     schema: planSchema,
     prompt: loadPrompt('revision'),
   },
@@ -76,6 +76,19 @@ export function profileMarkdown(profile) {
   }).join('\n');
 }
 
+const genderLabel = /^(?:(?:(?:cis(?:gender)?|trans(?:gender)?) )?(?:woman|man|female|male|girl|boy)|(?:non[- ]?binary|genderqueer|agender|transgender|cisgender)(?: person)?)$/;
+const ageStatement = /^(?:(?:i am|i'm|(?:my )?age is) |(?:my )?age:\s*)\d{1,3}(?:[ -]years?[ -]old)?$|^\d{1,3}[ -]years?[ -]old$/;
+
+function isDemographicOnly(text) {
+  const clauses = text.toLowerCase().replace(/\u2019/g, "'").split(/[.!?;\n]+|\s+and\s+/)
+    .map(clause => clause.trim().replace(/\s+/g, ' ')).filter(Boolean);
+
+  return clauses.length > 0 && clauses.every(clause => {
+    const identity = clause.replace(/^(?:(?:i am|i'm|i identify as) |(?:my )?gender(?: is |:\s*))(?:an? )?/, '');
+    return genderLabel.test(identity) || ageStatement.test(clause);
+  });
+}
+
 function prepareInput(name, payload) {
   requireThat(payload && typeof payload === 'object', 'Missing request details.');
   if (name === 'interview') {
@@ -90,7 +103,10 @@ function prepareInput(name, payload) {
     categories.includes(item.category) && isText(item.text, 1000)), 'Review at least one profile detail first.');
   requireThat(new Set(profile.map(item => item.id)).size === profile.length, 'Profile details must have unique IDs.');
   const cleanProfile = profile.map(({ id, category, text }) => ({ id, category, text }));
-  const input = { profile: cleanProfile, profileMarkdown: profileMarkdown(cleanProfile) };
+  const evidenceProfile = name === 'options'
+    ? cleanProfile.filter(({ text }) => !isDemographicOnly(text))
+    : cleanProfile;
+  const input = { profile: evidenceProfile, profileMarkdown: profileMarkdown(evidenceProfile) };
   if (name === 'options') return input;
   const option = payload.option;
   requireThat(validOption(option, isText), 'Choose a complete career option.');
@@ -118,6 +134,7 @@ function validInterview(result, input) {
 }
 
 function validOptions(result, input) {
+  if (Array.isArray(result.options) && result.options.length === 0) return true;
   const evidence = new Map(input.profile.map(item => [item.id, item]));
   if (!listOf(result.options, 3, 3, option => validOption(option, guidance) &&
       guidance(option.why, 400) && listOf(option.evidenceIds, 1, 3, id => evidence.has(id)))) return false;
@@ -147,9 +164,12 @@ export async function runWorkflow(name, payload, model) {
   const workflow = Object.hasOwn(workflows, name) && workflows[name];
   requireThat(workflow, 'Unknown workflow.');
   const input = prepareInput(name, payload);
+  if (name === 'options' && !input.profile.length) return { options: [] };
   const result = await model.generate(name, workflow, input);
   const validate = name === 'interview' ? validInterview : name === 'options' ? validOptions : validPlan;
-  if (!result || typeof result !== 'object' || !validate(result, input)) {
+  const declinedRevision = name === 'revision' && result?.summary === '' &&
+    Array.isArray(result.steps) && result.steps.length === 0;
+  if (!declinedRevision && (!result || typeof result !== 'object' || !validate(result, input))) {
     throw new ModelOutputError('The mentor returned an incomplete or unsupported draft. Please try again.');
   }
   return result;

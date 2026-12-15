@@ -58,9 +58,16 @@ export function loadSession(storage) {
   return emptySession();
 }
 
-export function currentTopic(state) {
-  return topics.find(topic => !state.addressed.some(item => item.topic === topic)) ??
-    (state.constraintsDone ? null : 'constraints');
+export function currentTopic(state, completedTopic) {
+  return topics.find(topic => topic !== completedTopic && !state.addressed.some(item => item.topic === topic)) ??
+    (state.constraintsDone || completedTopic === 'constraints' ? null : 'constraints');
+}
+
+export function requestCareerEvidence(state) {
+  state.addressed = state.addressed.filter(item => item.topic !== 'interests');
+  state.question = 'What is one project, subject or activity you enjoyed exploring?';
+  state.suggestions = [];
+  profileChanged(state);
 }
 
 export function markTopic(state, topic, skipped) {

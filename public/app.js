@@ -1,6 +1,6 @@
 import {
   addHistory, categories, currentTopic, editableOption, emptySession, loadSession, markTopic,
-  profileChanged, questions, reconcileSteps, sessionKey, starterReplies, topics, uid,
+  profileChanged, questions, reconcileSteps, requestCareerEvidence, sessionKey, starterReplies, topics, uid,
 } from './session.js';
 import { experienceDetail, experiences, interview, memory, missing, roadmapDetail, roadmaps, shell } from './view.js';
 
@@ -20,12 +20,6 @@ const findOption = id => state.options.find(option => option.id === id);
 const findPlan = id => state.roadmaps.find(plan => plan.id === id);
 const currentPlan = () => findPlan(route()[1]);
 const canGenerate = () => state.reviewed && state.addressed.length === topics.length && state.entries.length > 0;
-const nextAfter = topic => {
-  if (topic === 'constraints') return topics.find(item => !state.addressed.some(entry => entry.topic === item)) ?? null;
-  const remaining = topics.slice(topics.indexOf(topic) + 1);
-  return remaining[0] ?? 'constraints';
-};
-
 function save() {
   try { storage?.setItem(sessionKey, JSON.stringify(state)); }
   catch { ui.storageWarning = true; }
@@ -116,7 +110,7 @@ async function call(name, payload, pendingText, onSuccess) {
         if (name === 'interview') selector = ui.error ? '[data-action="retry-answer"]' :
           currentTopic(state) ? '#answer' : '.handoff a';
         else if (name === 'options') selector = ui.error ? '[data-action="generate-options"]' : '.option-card h3';
-        else if (name === 'revision') selector = ui.error ? '[name="request"]' : '.revision-preview h3';
+        else if (name === 'revision') selector = ui.error || !state.preview ? '[name="request"]' : '.revision-preview h3';
       }
       render({ selector });
     }
@@ -127,7 +121,7 @@ function sendAnswer() {
   const message = state.messages.find(item => item.id === state.pending?.id);
   if (!message) return;
   const { topic, text: answer, question } = message;
-  call('interview', { topic, nextTopic: nextAfter(topic), question, answer }, 'Preparing the next interview question…', result => {
+  call('interview', { topic, nextTopic: currentTopic(state, topic), question, answer }, 'Preparing the next interview question…', result => {
     state.pending = null;
     if (result.quote) {
       state.entries.push({ id: uid(), category: topic, text: result.quote, sourceId: message.id });
@@ -173,7 +167,13 @@ function closeEditor() {
 
 function generateOptions() {
   if (!canGenerate()) return;
-  call('options', { profile: state.entries }, 'Preparing career options…', ({ options }) => {
+  call('options', { profile: state.entries }, 'Preparing career options…', ({ options }, samePage) => {
+    if (!options.length) {
+      requestCareerEvidence(state);
+      ui.answerDraft = '';
+      if (samePage) go('interview');
+      return;
+    }
     const titleKey = title => title.trim().toLowerCase();
     const retained = state.options.filter(option => option.origin === 'student' || option.edited || option.rejected ||
       state.roadmaps.some(plan => plan.option.id === option.id));
@@ -388,6 +388,10 @@ const forms = {
     const option = editableOption(findOption(plan.option.id) ?? plan.option);
     call('revision', { option, profile: state.entries, summary: plan.summary, steps: plan.steps, request }, 'Preparing a revision preview…',
       ({ summary, steps }) => {
+        if (!steps.length) {
+          ui.notice = 'I can help with career-related changes. What would you like to change in your roadmap?';
+          return;
+        }
         state.preview = { planId: id, summary, steps };
         ui.notice = 'Revision ready to preview. Your roadmap is unchanged.';
       });

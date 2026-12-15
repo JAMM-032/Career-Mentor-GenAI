@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { fixtureModel } from './fixture.js';
-import { ModelRateLimitError, openAIModel, openRouterModel } from './model.js';
+import { ModelRateLimitError, mistralModel, openAIModel, openRouterModel } from './model.js';
 import { runWorkflow, workflows, ValidationError, ModelOutputError } from './workflows.js';
 
 const staticFiles = new Map([
@@ -80,12 +80,21 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   let model = fixtureModel;
   if (mode === 'live') {
     const provider = process.env.MENTOR_PROVIDER ?? (process.env.OPENROUTER_API_KEY ? 'openrouter' : 'openai');
-    if (provider === 'openrouter' && process.env.OPENROUTER_API_KEY) {
+    if (provider === 'mistral') {
+      if (!process.env.MISTRAL_API_KEY || !process.env.OPENROUTER_API_KEY) {
+        throw new Error('Set MISTRAL_API_KEY and OPENROUTER_API_KEY to use Mistral with the free fallback.');
+      }
+      model = mistralModel({
+        key: process.env.MISTRAL_API_KEY,
+        model: process.env.MISTRAL_MODEL,
+        fallback: openRouterModel({ key: process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_MODEL }),
+      });
+    } else if (provider === 'openrouter' && process.env.OPENROUTER_API_KEY) {
       model = openRouterModel({ key: process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_MODEL });
     } else if (provider === 'openai' && process.env.OPENAI_API_KEY) {
       model = openAIModel({ key: process.env.OPENAI_API_KEY, model: process.env.OPENAI_MODEL ?? 'gpt-4.1-mini' });
     } else {
-      throw new Error('Set MENTOR_PROVIDER to openrouter or openai and provide the corresponding API key.');
+      throw new Error('Set MENTOR_PROVIDER to mistral, openrouter or openai and provide the required API keys.');
     }
   }
   const host = process.env.HOST ?? '127.0.0.1';

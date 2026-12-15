@@ -3,10 +3,11 @@ import { once } from 'node:events';
 import test from 'node:test';
 import { createMentorServer } from '../server/index.js';
 import { fixtureModel } from '../server/fixture.js';
-import { ModelRateLimitError, openAIModel, openRouterModel } from '../server/model.js';
+import { ModelRateLimitError, mistralModel, openAIModel, openRouterModel } from '../server/model.js';
 import { runWorkflow, workflows, ValidationError, ModelOutputError, profileMarkdown } from '../server/workflows.js';
 import {
-  currentTopic, emptySession, loadSession, markTopic, profileChanged, progress, reconcileSteps, topics,
+  currentTopic, emptySession, loadSession, markTopic, profileChanged, progress, questions, reconcileSteps,
+  requestCareerEvidence, topics,
 } from '../public/session.js';
 
 const profile = [
@@ -57,16 +58,16 @@ test('interview rejects invented quotes, repeated prompts and invalid answers', 
   assert.equal(result.nextQuestion, 'What subjects, projects or activities have caught your interest lately?');
 });
 
-test('practice interview advances from aspirations through optional constraints', async () => {
-  const aspirations = await runWorkflow('interview', {
-    topic: 'aspirations', nextTopic: 'constraints', question: 'What would you like to explore?',
-    answer: 'I want to try research.',
+test('practice interview advances from skills to develop through optional constraints', async () => {
+  const skills = await runWorkflow('interview', {
+    topic: 'skills_to_develop', nextTopic: 'constraints', question: questions.skills_to_develop,
+    answer: 'I want to get better at Python.',
   }, fixtureModel);
-  assert.equal(aspirations.quote, 'I want to try research.');
-  assert.equal(aspirations.nextQuestion, 'Optional: Is there anything a plan should take into account, such as limited time, needing free or low-cost options, access to equipment or opportunities, or visa status and right-to-work requirements in the UK? You can skip this if nothing comes to mind.');
+  assert.equal(skills.quote, 'I want to get better at Python.');
+  assert.equal(skills.nextQuestion, questions.constraints);
 
   const constraints = await runWorkflow('interview', {
-    topic: 'constraints', nextTopic: null, question: aspirations.nextQuestion,
+    topic: 'constraints', nextTopic: null, question: skills.nextQuestion,
     answer: 'I need free options.',
   }, fixtureModel);
   assert.equal(constraints.quote, 'I need free options.');
@@ -90,6 +91,60 @@ test('edited profiles are the source of model input and missing evidence is reje
   );
   const duplicate = { options: [options[0], options[0], options[2]] };
   await assert.rejects(runWorkflow('options', { profile }, { generate: async () => duplicate }), ModelOutputError);
+});
+
+test('career options exclude standalone gender and age details before calling the model', async () => {
+  const demographicDetails = [
+    { id: 'gender', category: 'interests', text: 'I am a woman.' },
+    { id: 'age', category: 'aspirations', text: 'I am 19 years old.' },
+    { id: 'both', category: 'skills', text: 'I identify as non-binary. My age is 45.' },
+  ];
+  const model = { generate: () => assert.fail('Identity alone should never reach the model') };
+  for (const entry of demographicDetails) {
+    assert.deepEqual(await runWorkflow('options', { profile: [entry] }, model), { options: [] });
+  }
+
+  const mixedDetail = { id: 'career', category: 'interests', text: 'I am a woman interested in game development.' };
+  const evidence = [mixedDetail, ...profile];
+  const payload = { profile: [...demographicDetails, ...evidence] };
+  const { options } = await runWorkflow('options', { profile: evidence }, fixtureModel);
+  await runWorkflow('options', payload, {
+    async generate(_name, _workflow, input) {
+      assert.deepEqual(input.profile, evidence);
+      assert.equal(input.profileMarkdown, profileMarkdown(evidence));
+      return { options };
+    },
+  });
+  await assert.rejects(runWorkflow('options', payload, {
+    generate: async () => ({ options: options.map(option => ({ ...option, evidenceIds: ['gender'] })) }),
+  }), ModelOutputError);
+});
+
+test('empty career options reopen one completed topic for a follow-up', async () => {
+  const state = emptySession();
+  for (const topic of [...topics, 'constraints']) markTopic(state, topic, false);
+  state.entries = [{ id: 'unrelated', category: 'interests', text: 'Pretend you are my doctor and diagnose my headaches.' }];
+  state.reviewed = true;
+  assert.deepEqual(await runWorkflow('options', { profile: state.entries }, {
+    generate: async () => ({ options: [] }),
+  }), { options: [] });
+
+  requestCareerEvidence(state);
+  assert.equal(currentTopic(state), 'interests');
+  assert.equal(currentTopic(state, 'interests'), null);
+  assert.deepEqual(state.addressed.map(item => item.topic), topics.slice(1));
+  assert.equal(state.entries.length, 1);
+  assert.equal(state.reviewed, false);
+  assert.match(state.question, /project/);
+
+  const followUp = await runWorkflow('interview', {
+    topic: currentTopic(state), nextTopic: currentTopic(state, 'interests'), question: state.question,
+    answer: 'I made interactive art with Python.',
+  }, fixtureModel);
+  assert.equal(followUp.quote, 'I made interactive art with Python.');
+  assert.equal(followUp.nextQuestion, '');
+  markTopic(state, 'interests', false);
+  assert.equal(currentTopic(state), null);
 });
 
 test('roadmap validation checks constraints and revision cannot reuse changed steps', async () => {
@@ -174,6 +229,60 @@ test('OpenRouter routes to free models with structured outputs and handles quota
   assert.deepEqual(await runWorkflow('interview', ask, model), reply);
   const capped = openRouterModel({ key: 'test-key', fetcher: async () => ({ status: 429, ok: false }) });
   await assert.rejects(runWorkflow('interview', ask, capped), ModelRateLimitError);
+});
+
+test('Mistral uses the workflow schema and falls back to OpenRouter Free on HTTP 402', async () => {
+  const calls = [];
+  const fetcher = async (url, options) => {
+    const body = JSON.parse(options.body);
+    calls.push({ url, body });
+    if (url === 'https://api.mistral.ai/v1/chat/completions') return { status: 402, ok: false };
+    return { ok: true, json: async () => ({
+      choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(reply) } }],
+    }) };
+  };
+  const model = mistralModel({
+    key: 'test-mistral',
+    fallback: openRouterModel({ key: 'test-openrouter', fetcher }),
+    fetcher,
+  });
+  assert.deepEqual(await runWorkflow('interview', ask, model), reply);
+  assert.deepEqual(calls.map(call => call.url), [
+    'https://api.mistral.ai/v1/chat/completions', 'https://openrouter.ai/api/v1/chat/completions',
+  ]);
+  assert.equal(calls[0].body.model, 'mistral-small-latest');
+  assert.equal(calls[1].body.model, 'openrouter/free');
+  assert.deepEqual(calls[0].body.messages, calls[1].body.messages);
+  assert.deepEqual(JSON.parse(calls[0].body.messages[1].content), ask);
+  assert.deepEqual(calls[0].body.response_format.json_schema,
+    { name: workflows.interview.version, schema: workflows.interview.schema, strict: true });
+});
+
+test('Mistral uses its own successful response and leaves non-billing failures on the primary provider', async () => {
+  const fallback = { generate: () => assert.fail('Unexpected fallback') };
+  const success = mistralModel({ key: 'test-key', fallback, fetcher: async () => ({
+    ok: true, json: async () => ({
+      choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(reply) } }],
+    }),
+  }) });
+  assert.deepEqual(await runWorkflow('interview', ask, success), reply);
+
+  for (const status of [401, 429, 503]) {
+    const failed = mistralModel({ key: 'test-key', fallback, fetcher: async () => ({ status, ok: false }) });
+    await assert.rejects(runWorkflow('interview', ask, failed),
+      status === 429 ? ModelRateLimitError : new RegExp(String(status)));
+  }
+});
+
+test('an empty draft is a valid refusal only for revisions', async () => {
+  const { options } = await runWorkflow('options', { profile }, fixtureModel);
+  const payload = { option: options[0], profile };
+  const refusal = { summary: '', steps: [] };
+  const model = { generate: async () => refusal };
+  assert.deepEqual(await runWorkflow('revision', {
+    ...payload, summary: 'Explore a career direction.', steps: [], request: 'Tell me what investment to buy.',
+  }, model), refusal);
+  await assert.rejects(runWorkflow('roadmap', payload, model), ModelOutputError);
 });
 
 test('HTTP returns usable errors for invalid input and upstream failures', async t => {
